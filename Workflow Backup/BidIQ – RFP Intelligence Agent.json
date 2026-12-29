@@ -1,0 +1,465 @@
+{
+  "name": "BidIQ – RFP Intelligence Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "BidIQ – RFP Upload Portal",
+        "formDescription": "Upload an RFP document for automated requirement extraction and compliance analysis.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "RFP Document",
+              "fieldType": "file",
+              "fieldName": "rfp_document",
+              "multipleFiles": false,
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "30f5161e-18d7-4e21-898f-28a52dd175f2",
+      "name": "On form submission",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "bc28601e-a6cc-483f-8e8b-a1e611de7dc2"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "rfp_document",
+        "options": {}
+      },
+      "id": "e2a476be-202b-45ef-bd58-5b6234fd54c1",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=\nYou are BidIQ, an expert RFP compliance analyst.\n\nAnalyse the provided RFP and extract every individual requirement.\n\nReturn a valid JSON object with this structure:\n\n{\n  \"rfp_name\": \"\",\n  \"issuing_authority\": \"\",\n  \"submission_deadline\": \"\",\n  \"requirements\": [\n    {\n      \"requirement_id\": \"REQ-001\",\n      \"requirement_description\": \"\",\n      \"category\": \"\",\n      \"status\": \"\",\n      \"priority\": \"\",\n      \"source_reference\": \"\",\n      \"evidence_extract\": \"\",\n      \"suggested_response\": \"\",\n      \"risk_gap\": \"\"\n    }\n  ],\n  \"critical_risks\": [],\n  \"missing_information\": [],\n  \"clarification_questions\": []\n}\n\nRules:\n- Extract every individual requirement.\n- Do not combine unrelated requirements.\n- Use Technical, Security, Legal, Commercial, Operational or Administrative as categories.\n- Use Mandatory, Optional or Unclear as status.\n- Use High, Medium or Low as priority.\n- Never invent information.\n- Preserve exact contractual meaning.\n- Use \"Not specified\" when information is unavailable.\n- Return JSON only, without Markdown or code fences.\n\nRFP TEXT:{{ $json.text }}\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "43bc3879-2109-4801-b490-2149dde48310",
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "nJhBUBtmMPfatuFt",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n\nconst parts = $json.content.parts;\n\nconst jsonText = parts\n  .filter(part => part.text)\n  .map(part => part.text)\n  .join(\"\");\n\nconst cleanedText = jsonText\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/\\s*```$/, \"\")\n  .trim();\n\nconst parsedData = JSON.parse(cleanedText);\n\nreturn [\n  {\n    json: parsedData\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "9564d029-1eed-451f-aa0c-9fddcb1e4b41",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "requirements",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "a861c13e-e152-45da-be50-6d9775aafc2d",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0",
+          "mode": "list",
+          "cachedResultName": "BidIQ – RFP Compliance Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Requirements",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "RFP Name": "=\t{{ $json.rfp_name }}",
+            "Requirement": "={{ $json.requirements.requirement_description }}",
+            "Category": "={{ $json.requirements.category }}",
+            "Mandatory / Optional": "={{ $json.requirements.status }}",
+            "Priority": "={{ $json.requirements.priority }}",
+            "Source Reference": "={{ $json.requirements.source_reference }}",
+            "Evidence Extract": "={{ $json.requirements.evidence_extract }}",
+            "Suggested Response": "={{ $json.requirements.suggested_response }}",
+            "Risk / Gap": "={{ $json.requirements.risk_gap }}",
+            "Requirement ID": "={{ $json.requirements.requirement_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Requirement ID",
+              "displayName": "Requirement ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "RFP Name",
+              "displayName": "RFP Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Requirement",
+              "displayName": "Requirement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Mandatory / Optional",
+              "displayName": "Mandatory / Optional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source Reference",
+              "displayName": "Source Reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Evidence Extract",
+              "displayName": "Evidence Extract",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Suggested Response",
+              "displayName": "Suggested Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Risk / Gap",
+              "displayName": "Risk / Gap",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "c47dc1b8-b0e8-4e3b-89f7-bfdaeb137a86",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FWzchpyFxZjdVP8o",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0",
+          "mode": "list",
+          "cachedResultName": "BidIQ – RFP Compliance Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 804065025,
+          "mode": "list",
+          "cachedResultName": "Bid Summary",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1oM99blpTexu0fpaFcdi4buaB22E1Xz2_rWC32pUOPq0/edit#gid=804065025"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "RFP Name": "={{ $json.rfp_name }}",
+            "Total Requirements": "={{ $json.requirements.length }}",
+            "Mandatory": "={{ $json.requirements.filter(r => r.status === \"Mandatory\").length }}",
+            "Optional": "={{ $json.requirements.filter(r => r.status === \"Optional\").length }}",
+            "High Priority": "={{ $json.requirements.filter(r => r.priority === \"High\").length }}",
+            "Missing Information": "={{ ($json.missing_information || []).join(\"; \") }}",
+            "Critical Risks": "={{ ($json.critical_risks || []).join(\"; \") }}",
+            "Submission Deadline": "={{ $json.submission_deadline }}",
+            "Overall Readiness": "={{ ($json.critical_risks?.length || 0) > 0 ? \"Requires attention\" : (($json.missing_information?.length || 0) > 0 ? \"Needs review\" : \"Ready for review\") }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "RFP Name",
+              "displayName": "RFP Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Requirements",
+              "displayName": "Total Requirements",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Mandatory",
+              "displayName": "Mandatory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Optional",
+              "displayName": "Optional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "High Priority",
+              "displayName": "High Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing Information",
+              "displayName": "Missing Information",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Critical Risks",
+              "displayName": "Critical Risks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Submission Deadline",
+              "displayName": "Submission Deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Overall Readiness",
+              "displayName": "Overall Readiness",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        160
+      ],
+      "id": "7dab4677-3116-403b-8ebc-f8cf026a8d1a",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FWzchpyFxZjdVP8o",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9a186dd3-475f-48ab-a568-ba4186010656",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3aa85776ad6daaa2072ec0d11e20de5b51549b96c25cf4698b497f9b17b1ee83"
+  },
+  "nodeGroups": [],
+  "id": "KR8fmu2RiDEAEyZf",
+  "tags": []
+}
